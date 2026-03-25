@@ -161,3 +161,36 @@ def generate_journals(date: str, day_data: dict) -> dict:
     )
     text = response.text.replace("```json", "").replace("```", "").strip()
     return json.loads(text)
+
+def parse_whatsapp_text(text: str, data_type: str) -> dict:
+    """يحلل نص واتساب ويحوله لبيانات منظمة"""
+
+    type_instructions = {
+        "مبيعات": "استخرج أرقام المبيعات لكل فرع (الألعاب/الورد/التحف/جدة/الرياض). لكل فرع: شبكة، نقدي، متجر، عبدالسلام.",
+        "مصروفات": "استخرج كل مصروف. لكل مصروف: اسم المسئول (سهيل/أيمن/خالد)، الشرح، المبلغ، هل شامل ضريبة.",
+        "بنك": "استخرج حركات البنك. لكل حركة: نوعها (إيداع/سحب)، المبلغ، الوصف، الفرع لو محدد."
+    }
+
+    prompt = f"""حلل النص التالي واستخرج بيانات {data_type}:
+
+{type_instructions.get(data_type, '')}
+
+النص:
+{text}
+
+أجب بـ JSON فقط:
+{{
+  "rows": [],
+  "count": 0,
+  "summary": "وصف قصير"
+}}
+
+إذا ما قدرت تفهم النص أرجع count=0."""
+
+    model = genai.GenerativeModel("gemini-2.0-flash")
+    response = model.generate_content(
+        prompt,
+        generation_config=genai.GenerationConfig(temperature=0.1, max_output_tokens=4096)
+    )
+    out = response.text.replace("```json", "").replace("```", "").strip()
+    return json.loads(out)
